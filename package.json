@@ -1,7 +1,7 @@
 {
   "name": "twzipcode-vue",
   "description": "中華郵政郵遞區號 Vue components",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "author": "Yeh-Yung <yyc1217@gmail.com>",
   "type": "module",
   "main": "dist/twzipcode.umd.js",
