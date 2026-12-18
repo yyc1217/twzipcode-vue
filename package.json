@@ -65,17 +65,17 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@vitejs/plugin-vue": "^5.2.1",
+    "@vitejs/plugin-vue": "^6.0.8",
     "@vitest/coverage-v8": "^3.0.5",
-    "@vue/test-utils": "^2.4.6",
+    "@vue/test-utils": "^2.5.0",
     "eslint": "^9",
     "eslint-plugin-vue": "^9",
-    "jsdom": "^26.0.0",
-    "publint": "^0.3",
-    "sass": "^1.83.4",
+    "jsdom": "^30.0.1",
+    "publint": "^0.3.24",
+    "sass": "^1.103.1",
     "should": "^13.2.3",
-    "vite": "^6.0.11",
-    "vitest": "^3.0.5",
-    "vue": "^3.5.13"
+    "vite": "^6.4.3",
+    "vitest": "^3.2.6",
+    "vue": "^3.5.42"
   }
 }
