@@ -47,9 +47,10 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path-to-lcov: './test/coverage/lcov.info'
 
-  # Release automatically from master: when package.json holds a version
-  # that is not on npm yet, publish it and create the matching tag and
-  # GitHub Release. To release, bump "version" and merge to master.
+  # Release from master with npm staged publishing: when package.json holds
+  # a version that is not released yet, stage it on npm and tag it. A
+  # maintainer then approves the staged version on npmjs.com (with 2FA)
+  # to make it public. To release, bump "version" and merge to master.
   publish:
     needs: [lint, test]
     runs-on: ubuntu-latest
@@ -67,7 +68,11 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org/
           cache: yarn
-      - name: Check whether this version is already on npm
+      # The vX.Y.Z tag is created when a version is staged, so an existing
+      # tag means this version was already staged (and may be awaiting
+      # approval). Staged versions are not visible to `npm view`, and the
+      # OIDC token cannot run `npm stage list`, so the tag is the marker.
+      - name: Check whether this version still needs staging
         id: version
         run: |
           NAME=$(node -p "require('./package.json').name")
@@ -75,29 +80,26 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [ -n "$(npm view "$NAME@$VERSION" version 2>/dev/null)" ]; then
             echo "$NAME@$VERSION is already on npm; nothing to release."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "stage=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "Tag v$VERSION exists; $NAME@$VERSION was already staged. Approve it on npmjs.com."
+            echo "stage=false" >> "$GITHUB_OUTPUT"
           else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "stage=true" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.version.outputs.publish == 'true'
+      - if: steps.version.outputs.stage == 'true'
         run: yarn install --frozen-lockfile
-      # Trusted publishing needs npm CLI >= 11.5.1; the npm bundled with
-      # Node 24 may be older, so upgrade before publishing.
-      - if: steps.version.outputs.publish == 'true'
+      # Staged publishing needs npm CLI >= 11.15.0; the npm bundled with
+      # Node 24 may be older, so upgrade before staging.
+      - if: steps.version.outputs.stage == 'true'
         run: npm install -g npm@11
       # No token: npm authenticates via OIDC and attaches provenance
       # automatically. prepublishOnly runs lint, tests and the build first.
-      - if: steps.version.outputs.publish == 'true'
-        run: npm publish
-      # Tag the published commit and create a GitHub Release, unless the
-      # tag already exists (e.g. it was pushed by hand).
-      - if: steps.version.outputs.publish == 'true'
+      # The version stays private until approved on npmjs.com.
+      - if: steps.version.outputs.stage == 'true'
+        run: npm stage publish
+      - if: steps.version.outputs.stage == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.version.outputs.version }}
-        run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
-            echo "Tag $TAG already exists; skipping release creation."
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
-          fi
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
