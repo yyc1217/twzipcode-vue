@@ -47,12 +47,16 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path-to-lcov: './test/coverage/lcov.info'
 
+  # Release automatically from master: when package.json holds a version
+  # that is not on npm yet, publish it and create the matching tag and
+  # GitHub Release. To release, bump "version" and merge to master.
   publish:
     needs: [lint, test]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.ref == 'refs/heads/master'
     permissions:
-      contents: read
+      # Create the release tag and GitHub Release.
+      contents: write
       # Required for npm trusted publishing (OIDC): lets the job mint a
       # short-lived OIDC token so npm authenticates without a stored secret.
       id-token: write
@@ -63,10 +67,37 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org/
           cache: yarn
-      - run: yarn install --frozen-lockfile
+      - name: Check whether this version is already on npm
+        id: version
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -n "$(npm view "$NAME@$VERSION" version 2>/dev/null)" ]; then
+            echo "$NAME@$VERSION is already on npm; nothing to release."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.publish == 'true'
+        run: yarn install --frozen-lockfile
       # Trusted publishing needs npm CLI >= 11.5.1; the npm bundled with
       # Node 24 may be older, so upgrade before publishing.
-      - run: npm install -g npm@11
+      - if: steps.version.outputs.publish == 'true'
+        run: npm install -g npm@11
       # No token: npm authenticates via OIDC and attaches provenance
       # automatically. prepublishOnly runs lint, tests and the build first.
-      - run: npm publish
+      - if: steps.version.outputs.publish == 'true'
+        run: npm publish
+      # Tag the published commit and create a GitHub Release, unless the
+      # tag already exists (e.g. it was pushed by hand).
+      - if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists; skipping release creation."
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          fi
