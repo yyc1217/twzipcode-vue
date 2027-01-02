@@ -40,7 +40,9 @@ export default [
         it: 'readonly',
         beforeAll: 'readonly',
         afterAll: 'readonly',
-        globalThis: 'readonly'
+        globalThis: 'readonly',
+        setTimeout: 'readonly',
+        URL: 'readonly'
       }
     }
   }
