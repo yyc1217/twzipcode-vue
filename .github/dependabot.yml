@@ -5,10 +5,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "semiannually"
     # Updates target the default branch (master), where development happens.
     open-pull-requests-limit: 10
-    # Bundle each month's updates into one PR per dependency type instead of
+    # Bundle each run's updates into one PR per dependency type instead of
     # one PR per package.
     groups:
       dev-dependencies:
