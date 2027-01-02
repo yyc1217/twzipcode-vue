@@ -15,3 +15,9 @@ updates:
         dependency-type: "development"
       dependencies:
         dependency-type: "production"
+    ignore:
+      # Vite 8 bundles with Rolldown, which does not support twzipcode-data's
+      # computed dynamic require(), so the locale data is left out of the
+      # library build. Stay on Vite 7 until the data loading is reworked.
+      - dependency-name: "vite"
+        update-types: ["version-update:semver-major"]
